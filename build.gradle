@@ -1,14 +1,18 @@
 plugins {
     id 'java'
+    id 'maven-publish'
+    id 'signing'
     id 'org.springframework.boot' version '4.2.1'
     id 'io.spring.dependency-management' version '1.1.7'
 }
 
-group = 'lab.universe'
-version = '0.0.1-SNAPSHOT'
+group = 'io.github.universe-labs-oss'
+version = '0.0.1'
 description = 'Constellation'
 
 java {
+    withSourcesJar()
+    withJavadocJar()
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)
     }
@@ -49,4 +53,74 @@ tasks.named('bootJar') {
 tasks.named('jar') {
     archiveClassifier = ''
     exclude 'application.yml'
+}
+
+tasks.named('javadoc') {
+    options.encoding = 'UTF-8'
+    options.addBooleanOption('Xdoclint:all,-missing', true)
+}
+
+tasks.withType(Jar).configureEach {
+    from('LICENSE') { into 'META-INF' }
+}
+
+def stagingDir = layout.buildDirectory.dir('central-staging')
+
+publishing {
+    publications {
+        constellation(MavenPublication) {
+            from components.java
+            artifactId = 'constellation'
+            versionMapping {
+                allVariants { fromResolutionResult() }
+            }
+            pom {
+                name = 'Constellation'
+                description = 'Spring Boot event tracing and JDBC event logging'
+                url = 'https://github.com/Universe-Labs-OSS/Constellation'
+                licenses {
+                    license {
+                        name = 'Apache License, Version 2.0'
+                        url = 'https://www.apache.org/licenses/LICENSE-2.0.txt'
+                    }
+                }
+                developers {
+                    developer {
+                        id = 'Universe-Labs-OSS'
+                        name = 'Universe Labs'
+                        url = 'https://github.com/Universe-Labs-OSS'
+                    }
+                }
+                scm {
+                    connection = 'scm:git:https://github.com/Universe-Labs-OSS/Constellation.git'
+                    developerConnection = 'scm:git:ssh://git@github.com/Universe-Labs-OSS/Constellation.git'
+                    url = 'https://github.com/Universe-Labs-OSS/Constellation'
+                }
+            }
+        }
+    }
+    repositories {
+        maven {
+            name = 'centralStaging'
+            url = stagingDir
+        }
+    }
+}
+
+signing {
+    required = { gradle.taskGraph.hasTask(':publishConstellationPublicationToCentralStagingRepository') }
+    def signingKey = providers.environmentVariable('SIGNING_KEY').orNull
+    if (signingKey) {
+        useInMemoryPgpKeys(signingKey, providers.environmentVariable('SIGNING_PASSWORD').orNull)
+    }
+    sign publishing.publications.constellation
+}
+
+tasks.register('centralBundle', Zip) {
+    dependsOn 'publishConstellationPublicationToCentralStagingRepository'
+    archiveFileName = "constellation-${project.version}-bundle.zip"
+    destinationDirectory = layout.buildDirectory.dir('central')
+    from(stagingDir) {
+        include "${project.group.toString().replace('.', '/')}/constellation/${project.version}/**"
+    }
 }

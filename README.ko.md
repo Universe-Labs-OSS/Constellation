@@ -12,17 +12,19 @@ Constellation은 여러 메서드를 거치는 이벤트의 실행 과정을 추
 
 ## 2. 라이브러리 추가법
 
+Maven Central 공개 후에는 로컬 JAR 대신 `mavenCentral()`과 `implementation 'io.github.universe-labs-oss:constellation:0.0.1'`을 사용합니다. [Apache License 2.0](LICENSE) · [배포 가이드](docs/maven-central.md)
+
 예제는 Java 21과 Spring Boot 4.2.1을 사용하며 Gradle에서 Spring Boot가 의존성 버전을 관리한다고 가정합니다. 저장소 루트에서 라이브러리 JAR을 빌드합니다.
 
 ```sh
 ./gradlew jar
 ```
 
-생성된 `build/libs/Constellation-0.0.1-SNAPSHOT.jar`를 사용할 애플리케이션의 `libs/` 폴더에 복사합니다. JAR에는 외부 의존성이 포함되지 않으므로 애플리케이션의 `build.gradle`(Groovy)에 다음 항목을 추가합니다.
+생성된 `build/libs/Constellation-0.0.1.jar`를 사용할 애플리케이션의 `libs/` 폴더에 복사합니다. JAR에는 외부 의존성이 포함되지 않으므로 애플리케이션의 `build.gradle`(Groovy)에 다음 항목을 추가합니다.
 
 ```groovy
 dependencies {
-    implementation files('libs/Constellation-0.0.1-SNAPSHOT.jar')
+    implementation files('libs/Constellation-0.0.1.jar')
     implementation 'org.springframework.boot:spring-boot-starter-aspectj'
     implementation 'org.springframework:spring-jdbc'
 }

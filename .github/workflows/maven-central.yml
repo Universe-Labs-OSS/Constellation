@@ -1,0 +1,55 @@
+name: Publish to Maven Central
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: maven-central
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Test and sign release
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          : "${SIGNING_KEY:?}" "${SIGNING_PASSWORD:?}"
+          ./gradlew --no-daemon clean test centralBundle
+          test -f "build/central/constellation-${GITHUB_REF_NAME#v}-bundle.zip"
+      - name: Publish and verify
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${CENTRAL_USERNAME:?}" "${CENTRAL_PASSWORD:?}"
+          token=$(printf '%s:%s' "$CENTRAL_USERNAME" "$CENTRAL_PASSWORD" | base64 -w0)
+          echo "::add-mask::$token"
+          api=https://central.sonatype.com/api/v1/publisher
+          bundle="build/central/constellation-${GITHUB_REF_NAME#v}-bundle.zip"
+          deployment=$(curl -fsS -H "Authorization: Bearer $token" -F "bundle=@$bundle" "$api/upload?publishingType=AUTOMATIC")
+          echo "Deployment: $deployment"
+          for attempt in {1..90}; do
+            sleep 20
+            result=$(curl -fsS --retry 3 -X POST -H "Authorization: Bearer $token" "$api/status?id=$deployment")
+            state=$(jq -er '.deploymentState' <<< "$result")
+            echo "$state"
+            case "$state" in
+              PUBLISHED) exit 0 ;;
+              FAILED) jq '.errors' <<< "$result"; exit 1 ;;
+            esac
+          done
+          echo 'Check deployment status in Central Portal before retrying.'
+          exit 1

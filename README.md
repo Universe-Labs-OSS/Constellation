@@ -12,17 +12,19 @@ Constellation is a Spring Boot library that traces an event across method calls.
 
 ## 2. Add the library
 
+After publication to Maven Central, use `implementation 'io.github.universe-labs-oss:constellation:0.0.1'` with `mavenCentral()` instead of the local JAR. [Apache License 2.0](LICENSE) · [Release guide (Korean)](docs/maven-central.md)
+
 The examples use Java 21 and Spring Boot 4.2.1 with Gradle dependency management. Build the library JAR from the repository root.
 
 ```sh
 ./gradlew jar
 ```
 
-Copy `build/libs/Constellation-0.0.1-SNAPSHOT.jar` into the consuming application’s `libs/` directory. The JAR does not bundle dependencies. Add these entries to the application’s `build.gradle` (Groovy).
+Copy `build/libs/Constellation-0.0.1.jar` into the consuming application’s `libs/` directory. The JAR does not bundle dependencies. Add these entries to the application’s `build.gradle` (Groovy).
 
 ```groovy
 dependencies {
-    implementation files('libs/Constellation-0.0.1-SNAPSHOT.jar')
+    implementation files('libs/Constellation-0.0.1.jar')
     implementation 'org.springframework.boot:spring-boot-starter-aspectj'
     implementation 'org.springframework:spring-jdbc'
 }
