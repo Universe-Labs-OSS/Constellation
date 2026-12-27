@@ -1,5 +1,11 @@
 name: Publish to Maven Central
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag
+        required: true
+        type: string
   push:
     tags: ['v*.*.*']
 
@@ -8,12 +14,17 @@ permissions:
 
 jobs:
   publish:
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     runs-on: ubuntu-latest
     environment: maven-central
     timeout-minutes: 40
     steps:
+      - name: Validate release tag
+        run: '[[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
       - uses: actions/checkout@v4
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -24,10 +35,9 @@ jobs:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: |
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           : "${SIGNING_KEY:?}" "${SIGNING_PASSWORD:?}"
           ./gradlew --no-daemon clean test centralBundle
-          test -f "build/central/constellation-${GITHUB_REF_NAME#v}-bundle.zip"
+          test -f "build/central/constellation-${RELEASE_TAG#v}-bundle.zip"
       - name: Publish and verify
         env:
           CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
@@ -38,7 +48,7 @@ jobs:
           token=$(printf '%s:%s' "$CENTRAL_USERNAME" "$CENTRAL_PASSWORD" | base64 -w0)
           echo "::add-mask::$token"
           api=https://central.sonatype.com/api/v1/publisher
-          bundle="build/central/constellation-${GITHUB_REF_NAME#v}-bundle.zip"
+          bundle="build/central/constellation-${RELEASE_TAG#v}-bundle.zip"
           deployment=$(curl -fsS -H "Authorization: Bearer $token" -F "bundle=@$bundle" "$api/upload?publishingType=AUTOMATIC")
           echo "Deployment: $deployment"
           for attempt in {1..90}; do
